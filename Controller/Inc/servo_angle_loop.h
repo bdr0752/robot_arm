@@ -3,14 +3,18 @@
 
 #include "servo_speed_loop.h"
 #include "ft_Servo.h"
+#include <stdint.h>
+
 
 /* 单个不跨位置回绕点的标定区间；外环角度为度，输出为速度原始值。 */
 typedef struct {
     Struct_PID pid;
     ServoSpeedLoop *speed_loop;
-    float target_position;
-    float measured_position;
     float target_speed;
+    int16_t target_position;
+    uint16_t raw_position;
+    int16_t measured_position;
+    int16_t zero_position;
 } ServoAngleLoop;
 
 /* speed_loop 须已初始化且与 motion 使用同一 ID。config 为外环配置，
@@ -23,7 +27,7 @@ bool ServoAngleLoop_Init(ServoAngleLoop *loop, ServoSpeedLoop *speed_loop,
  * target_angle 须位于标定角度范围；D_T 为实际反馈周期，单位秒。
  * 返回 OK 且 *status == 0 才表示本轮通信成功；失败不自动停止旧 PWM。
  * 不实现回绕、多圈或机械行程保护；不得在中断中调用。 */
-FtServoResult ServoAngleLoop_Update(ServoAngleLoop *loop, float target_angle,
-                                     float D_T, uint8_t *status);
+FtServoResult ServoAngleLoop_Update(ServoAngleLoop *loop, int16_t target_position,
+                                    float D_T, uint8_t *status);
 
 #endif

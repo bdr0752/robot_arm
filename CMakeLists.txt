@@ -61,6 +61,8 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Controller/Src/servo_speed_loop.c
     Controller/Src/servo_angle_loop.c
     app/Src/vofa.cpp
+    User_File/Algorithm/basic/alg_basic.cpp
+    Controller/Src/gravity_compensation.c
 )
 
 # Add include paths
@@ -70,6 +72,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     driver/Inc
     Controller/Inc
     app/Inc
+    User_File/Algorithm/basic
 )
 
 # Add project symbols (macros)

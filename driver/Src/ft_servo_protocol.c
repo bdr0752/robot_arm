@@ -473,6 +473,42 @@ FtServoResult ft_servo_read_mode(uint8_t id, uint8_t *mode, uint8_t *status)
 }
 
 /**
+  * @brief  读取并修改 SMS 相位 BIT4，选择单圈或全角度反馈。
+  * @param  id: 单播舵机 ID，范围 0～253。
+  * @param  enabled: 1 为单圈反馈，0 为全角度反馈。
+  * @param  status: 非 NULL 时写入最近一次读写的应答状态字节。
+  * @retval 通信结果；还需检查状态字节，读取失败或状态非零时不写入。
+  * @note   仅适用于相位 0x12/BIT4 定义一致的 SMS 型号；保留其他位。
+  *         不修改扭矩、工作模式或 EEPROM 锁；掉电保存由原写入锁决定。
+  */
+FtServoResult ft_servo_set_single_turn(uint8_t id, uint8_t enabled,
+                                       uint8_t *status)
+{
+    if (enabled > 1U) {
+        return FT_SERVO_BAD_ARGUMENT;
+    }
+
+    uint8_t phase;
+    uint8_t read_status = 0xFFU;
+    FtServoResult result = ft_servo_read_byte(
+        id, FT_SMS_REG_PHASE, &phase, &read_status);
+    if (status != NULL) {
+        *status = read_status;
+    }
+    if (result != FT_SERVO_OK || read_status != 0U) {
+        return result;
+    }
+
+    if (enabled != 0U) {
+        phase &= (uint8_t)~FT_SMS_PHASE_FULL_ANGLE;
+    } else {
+        phase |= FT_SMS_PHASE_FULL_ANGLE;
+    }
+
+    return ft_servo_write_byte(id, FT_SMS_REG_PHASE, phase, status);
+}
+
+/**
   * @brief  设置 EEPROM 锁定寄存器。
   * @param  id: 单播 ID 或广播 ID。
   * @param  locked: 1 为锁定，0 为解锁。

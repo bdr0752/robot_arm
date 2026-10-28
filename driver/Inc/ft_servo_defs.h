@@ -17,6 +17,9 @@
 #define FT_SMS_REG_BAUD_RATE      0x06U
 #define FT_SMS_REG_MIN_ANGLE_L    0x09U
 #define FT_SMS_REG_MAX_ANGLE_L    0x0BU
+#define FT_SMS_REG_PHASE          0x12U
+/* SMS 相位 BIT4：0 为单圈角度反馈，1 为全角度反馈。 */
+#define FT_SMS_PHASE_FULL_ANGLE   0x10U
 #define FT_SMS_REG_CW_DEAD        0x1AU
 #define FT_SMS_REG_CCW_DEAD       0x1BU
 #define FT_SMS_REG_OFFSET_L       0x1FU

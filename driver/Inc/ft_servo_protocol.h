@@ -52,6 +52,9 @@ FtServoResult ft_servo_set_mode(uint8_t id, uint8_t mode, uint8_t *status);
 FtServoResult ft_servo_sync_set_mode(const uint8_t *ids, uint8_t count,
                                      uint8_t mode);
 FtServoResult ft_servo_read_mode(uint8_t id, uint8_t *mode, uint8_t *status);
+/* SMS 角度反馈：1 单圈，0 全角度；保留相位其他位，不改变工作模式或写入锁。 */
+FtServoResult ft_servo_set_single_turn(uint8_t id, uint8_t enabled,
+                                       uint8_t *status);
 FtServoResult ft_servo_set_lock(uint8_t id, uint8_t locked, uint8_t *status);
 /* 批量设置 EEPROM 锁标志：0 解锁，1 锁定；广播无应答。 */
 FtServoResult ft_servo_sync_set_lock(const uint8_t *ids, uint8_t count,

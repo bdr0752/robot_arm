@@ -24,6 +24,30 @@ static float PID_Limit(float value, float minimum, float maximum)
 }
 
 /**
+ * @brief 计算普通差值或环形最短差值。
+ * @param target 目标值。
+ * @param now 当前值。
+ * @param period 环形周期，0 表示普通差值。
+ * @retval 修正后的差值。
+ */
+static float PID_Difference(float target, float now, float period)
+{
+    float difference = target - now;
+
+    if (period > 0.0f) {
+        difference = fmodf(difference, period);
+
+        if (difference > period * 0.5f) {
+            difference -= period;
+        } else if (difference < -period * 0.5f) {
+            difference += period;
+        }
+    }
+
+    return difference;
+}
+
+/**
   * @brief  检查增益、输出范围、积分范围和微分滤波参数。
   * @param  config: PID 参数。
   * @retval true 为有效，false 为无效。
@@ -121,7 +145,7 @@ bool PID_Adjust(Struct_PID *pid, float Target, float Now, float D_T, float *Out)
     }
 
     const Struct_PID_Config *config = &pid->Config;
-    float error = Target - Now;
+    float error = PID_Difference(Target, Now, config->Error_Period);
 
     /* 1. 比例项：根据当前误差计算输出。 */
     float p_out = config->K_P * error;
@@ -137,7 +161,7 @@ bool PID_Adjust(Struct_PID *pid, float Target, float Now, float D_T, float *Out)
     /* 3. 微分项：首次采样不微分，后续按配置选择原始微分或低通滤波。 */
     float d_filter = 0.0f;
     if (pid->Has_Pre_Now && config->K_D > 0.0f) {
-        float now_rate = (Now - pid->Pre_Now) / D_T;
+        float now_rate = PID_Difference(Now, pid->Pre_Now, config->Error_Period) / D_T;
         d_filter = -now_rate;
         if (config->D_Filter_Enable && config->D_Filter_Time > 0.0f) {
             float filter_ratio = D_T / (config->D_Filter_Time + D_T);

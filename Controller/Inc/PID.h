@@ -16,6 +16,7 @@ typedef struct {
     float I_Out_Max;       /* I 项输出上限。 */
     bool D_Filter_Enable; /* true 启用微分滤波，false 使用原始微分。 */
     float D_Filter_Time;   /* 滤波时间常数，单位秒；启用且大于 0 时生效。 */
+    float Error_Period;
 } Struct_PID_Config;
 
 /* 每个控制对象独立保存参数和历史；可直接监视各项输出。 */
