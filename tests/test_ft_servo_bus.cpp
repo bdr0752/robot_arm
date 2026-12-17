@@ -1,6 +1,7 @@
 #include "ft_servo_bus.h"
-#include "bsp_rs485.hpp"
-#include "bsp_dwt.hpp"
+#include "bsp/rs485.hpp"
+#include "bsp/uart.hpp"
+#include "stm32h7xx_hal.h"
 #include <assert.h>
 #include <string.h>
 
@@ -55,10 +56,10 @@ extern "C" int HAL_UART_Transmit_DMA(UART_HandleTypeDef *Uart, uint8_t *Data, ui
 /** @brief 模拟 UART TC，并由真实 BSP 回调恢复接收方向。@retval 无 */
 static void CompleteTransmit()
 {
-    assert(Direction == GPIO_PIN_SET && BSP::UART3::IsBusy());
+    assert(Direction == GPIO_PIN_SET && !Uart(3).can_send());
     huart3.gState = HAL_UART_STATE_READY;
     HAL_UART_TxCpltCallback(&huart3);
-    assert(Direction == GPIO_PIN_RESET && !BSP::UART3::IsBusy());
+    assert(Direction == GPIO_PIN_RESET && Uart(3).can_send());
 }
 
 /** @brief 模拟方向引脚，并在返回接收方向后注入应答。@param Port 端口。@param Pin 引脚。@param State 电平。@retval 无 */
@@ -90,7 +91,7 @@ int main()
     const uint8_t Request[] = {0xFF, 0xFF, 6, 2, 1, 0xF6};
     uint8_t Rx[sizeof(Reply)];
     BSP::RS485::Init();
-    BSP::UART3::Init();
+    Uart(3).start_receive();
     Reply_Size = sizeof(Reply);
     assert(ft_servo_bus_exchange(const_cast<uint8_t *>(Request), sizeof(Request), Rx, sizeof(Rx)) == FT_SERVO_BUS_OK);
     assert(Direction == GPIO_PIN_RESET && memcmp(Rx, Reply, sizeof(Rx)) == 0);
@@ -105,29 +106,29 @@ int main()
     assert(ft_servo_bus_exchange(const_cast<uint8_t *>(Request), sizeof(Request), Rx, sizeof(Rx)) == FT_SERVO_BUS_ERROR);
     Receive_Error = false;
     assert(ft_servo_bus_exchange(const_cast<uint8_t *>(Request), sizeof(Request), 0, 0) == FT_SERVO_BUS_OK);
-    assert(Direction == GPIO_PIN_SET && BSP::UART3::IsBusy() && Tx_Count == 6U);
+    assert(Direction == GPIO_PIN_SET && !Uart(3).can_send() && Tx_Count == 6U);
     assert(ft_servo_bus_exchange(const_cast<uint8_t *>(Request), sizeof(Request), 0, 0) == FT_SERVO_BUS_ERROR);
     assert(Direction == GPIO_PIN_SET && Tx_Count == 6U);
     CompleteTransmit();
     Start_Failure = true;
     assert(ft_servo_bus_exchange(const_cast<uint8_t *>(Request), sizeof(Request), 0, 0) == FT_SERVO_BUS_ERROR);
-    assert(Direction == GPIO_PIN_RESET && !BSP::UART3::IsBusy());
+    assert(Direction == GPIO_PIN_RESET && Uart(3).can_send());
     Start_Failure = false;
     assert(BSP::RS485::Transmit(Request, sizeof(Request)));
     // RX 错误不能提前切换仍在发送的总线。
     HAL_UART_ErrorCallback(&huart3);
-    assert(Direction == GPIO_PIN_SET && BSP::UART3::IsBusy());
+    assert(Direction == GPIO_PIN_SET && !Uart(3).can_send());
     // 模拟 HAL 结束 DMA TX 后报告错误。
     Tx_Done = false;
     huart3.gState = HAL_UART_STATE_READY;
     HAL_UART_ErrorCallback(&huart3);
-    assert(Direction == GPIO_PIN_RESET && !BSP::UART3::IsBusy());
-    BSP::UART3::Stop();
+    assert(Direction == GPIO_PIN_RESET && Uart(3).can_send());
+    Uart(3).stop_receive();
     Rx_Start_Failure = true;
     unsigned Previous_Tx_Count = Tx_Count;
     assert(ft_servo_bus_exchange(const_cast<uint8_t *>(Request), sizeof(Request), Rx, sizeof(Rx)) == FT_SERVO_BUS_ERROR);
     assert(Tx_Count == Previous_Tx_Count && Direction == GPIO_PIN_RESET);
     Rx_Start_Failure = false;
-    assert(BSP::UART3::Init() == HAL_OK);
+    assert(Uart(3).start_receive());
     return 0;
 }

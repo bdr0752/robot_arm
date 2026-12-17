@@ -1,5 +1,6 @@
 #include "vofa.h"
-#include "bsp_uart.hpp"
+#include "bsp/uart.hpp"
+#include "stm32h7xx_hal.h"
 #include <assert.h>
 #include <math.h>
 #include <string.h>
@@ -65,14 +66,14 @@ extern "C" int HAL_UART_Transmit_DMA(UART_HandleTypeDef *Uart, uint8_t *Data, ui
 /** @brief 模拟最后一个停止位发送完成。@retval 无 */
 static void CompleteTransmit()
 {
-    assert(Pending_Data && BSP::UART1::IsBusy());
+    assert(Pending_Data && !Uart(1).can_send());
     assert(memchr(Pending_Data, '\0', Pending_Size) == 0);
     memcpy(Tx_Line, Pending_Data, Pending_Size);
     Tx_Line[Pending_Size] = '\0';
     Pending_Data = 0;
     huart1.gState = HAL_UART_STATE_READY;
     HAL_UART_TxCpltCallback(&huart1);
-    assert(!BSP::UART1::IsBusy());
+    assert(Uart(1).can_send());
 }
 
 /**
@@ -111,24 +112,27 @@ int main(void)
     const float Channels[] = {1.25f, -2.0f, 0.0f};
     char Line[VOFA_RX_LINE_SIZE];
     assert(Vofa_Send(Channels, 3U) == VOFA_ARGUMENT);
+    assert(!Uart(99).can_send());
+    assert(!Uart(99).start_receive());
+    assert(!Uart(1).send(0, 1));
     assert(Vofa_Init() == VOFA_OK);
     assert(Vofa_Send(Channels, 3U) == VOFA_OK);
-    assert(BSP::UART1::IsBusy());
+    assert(!Uart(1).can_send());
     const float Other[] = {99.0f};
     assert(Vofa_Send(Other, 1U) == VOFA_UART_ERROR);
     CompleteTransmit();
     assert(strcmp(Tx_Line, "1.25,-2,0\n") == 0);
     uint8_t Source[] = {'o', 'k', '\n'};
-    assert(BSP::UART1::Transmit(Source, sizeof(Source)));
+    assert(Uart(1).send(Source, sizeof(Source)));
     memset(Source, 'x', sizeof(Source));
     CompleteTransmit();
     assert(strcmp(Tx_Line, "ok\n") == 0);
     Start_Failure = true;
     assert(Vofa_Send(Channels, 3U) == VOFA_UART_ERROR);
-    assert(!BSP::UART1::IsBusy());
+    assert(Uart(1).can_send());
     Start_Failure = false;
     uint8_t Too_Long[257] = {0};
-    assert(!BSP::UART1::Transmit(Too_Long, sizeof(Too_Long)));
+    assert(!Uart(1).send(Too_Long, sizeof(Too_Long)));
     unsigned Previous_Tx_Count = Tx_Count;
     const float Invalid_Channel[] = {NAN};
     assert(Vofa_Send(Invalid_Channel, 1U) == VOFA_ARGUMENT);

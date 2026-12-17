@@ -3,7 +3,7 @@
 #include <assert.h>
 #include <math.h>
 
-static uint16_t feedback_position = 1500U;
+static uint16_t feedback_position = 2098U;
 static uint16_t feedback_speed;
 static int16_t commanded_pwm;
 static unsigned write_count;
@@ -38,7 +38,7 @@ FtServoResult ft_servo_write_pwm(uint8_t id, int16_t pwm, uint8_t *status)
     return FT_SERVO_OK;
 }
 
-/** @brief 验证角度换算、串级输出、限速、反向标定和读失败时不发送。@retval 0 为通过 */
+/** @brief 验证相对位置、串级输出、限速、负向目标和读失败时不发送。@retval 0 为通过 */
 int main(void)
 {
     Struct_PID_Config speed_config = {
@@ -51,42 +51,40 @@ int main(void)
         .Out_Min = -100.0f, .Out_Max = 100.0f,
         .I_Out_Min = -20.0f, .I_Out_Max = 20.0f
     };
-    FtServoMotionConfig motion = {6U, 0.0f, 100.0f, 1000U, 2000U};
     ServoSpeedLoop speed_loop;
     ServoAngleLoop angle_loop;
     uint8_t status;
     assert(ServoSpeedLoop_Init(&speed_loop, 6U, &speed_config));
-    assert(ServoAngleLoop_Init(&angle_loop, &speed_loop, &motion, &angle_config));
+    assert(ServoAngleLoop_Init(&angle_loop, &speed_loop, &angle_config));
     assert(speed_loop.pid.Config.K_F == 0.5f);
 
     feedback_speed = 20U;
-    assert(ServoAngleLoop_Update(&angle_loop, 80.0f, 0.02f, &status) == FT_SERVO_OK);
-    assert(status == 0U && fabsf(angle_loop.measured_angle - 50.0f) < 0.001f);
+    assert(ServoAngleLoop_Update(&angle_loop, 80, 0.02f, &status) == FT_SERVO_OK);
+    assert(status == 0U && angle_loop.measured_position == 50);
     assert(angle_loop.target_speed == 60.0f && speed_loop.target_speed == 60.0f);
     assert(commanded_pwm == -70); // 内环误差输出 40，速度前馈 30。
 
-    assert(ServoAngleLoop_Update(&angle_loop, 100.0f, 0.02f, &status) == FT_SERVO_OK);
+    assert(ServoAngleLoop_Update(&angle_loop, 100, 0.02f, &status) == FT_SERVO_OK);
     assert(angle_loop.target_speed == 100.0f);
-    assert(ServoAngleLoop_Update(&angle_loop, 50.0f, 0.02f, &status) == FT_SERVO_OK);
+    assert(ServoAngleLoop_Update(&angle_loop, 50, 0.02f, &status) == FT_SERVO_OK);
     assert(angle_loop.target_speed == 0.0f && commanded_pwm == 20);
 
     unsigned previous_write_count = write_count;
-    assert(ServoAngleLoop_Update(&angle_loop, 101.0f, 0.02f, &status) == FT_SERVO_BAD_ARGUMENT);
+    assert(ServoAngleLoop_Update(&angle_loop, 101, 0.0f, &status) == FT_SERVO_BAD_ARGUMENT);
     position_result = FT_SERVO_TIMEOUT;
-    assert(ServoAngleLoop_Update(&angle_loop, 80.0f, 0.02f, &status) == FT_SERVO_TIMEOUT);
+    assert(ServoAngleLoop_Update(&angle_loop, 80, 0.02f, &status) == FT_SERVO_TIMEOUT);
     position_result = FT_SERVO_OK;
     position_status = 1U;
-    assert(ServoAngleLoop_Update(&angle_loop, 80.0f, 0.02f, &status) == FT_SERVO_OK);
+    assert(ServoAngleLoop_Update(&angle_loop, 80, 0.02f, &status) == FT_SERVO_OK);
     assert(status == 1U && write_count == previous_write_count);
     position_status = 0U;
 
-    motion.position_at_min_angle = 2000U;
-    motion.position_at_max_angle = 1000U;
+    feedback_position = 2048U;
     feedback_speed = 0U;
-    assert(ServoAngleLoop_Init(&angle_loop, &speed_loop, &motion, &angle_config));
-    assert(ServoAngleLoop_Update(&angle_loop, 80.0f, 0.02f, &status) == FT_SERVO_OK);
+    assert(ServoAngleLoop_Init(&angle_loop, &speed_loop, &angle_config));
+    assert(ServoAngleLoop_Update(&angle_loop, -30, 0.02f, &status) == FT_SERVO_OK);
     assert(angle_loop.target_speed == -60.0f && commanded_pwm == 90);
     angle_config.K_F = 1.0f;
-    assert(!ServoAngleLoop_Init(&angle_loop, &speed_loop, &motion, &angle_config));
+    assert(!ServoAngleLoop_Init(&angle_loop, &speed_loop, &angle_config));
     return 0;
 }
