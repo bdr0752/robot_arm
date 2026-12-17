@@ -1,6 +1,6 @@
 "use strict";
-// 将工作区 ELF 固件烧录到 MCU（OpenOCD program ... verify reset exit）。
-// 先输出预检 JSON（含检测到的 ELF/目标/探针/OpenOCD），--execute 才真正执行烧录。
+// Programs the workspace ELF into the MCU (OpenOCD program ... verify reset exit). Prints the preflight JSON (detected
+// ELF/target/probe/OpenOCD) first; only --execute programs.
 const fs = require("fs");
 const { call } = require("../../_emberprobe/agent-client");
 const {
@@ -9,7 +9,8 @@ const {
     emit,
     isSafeCfgPath,
     authorizeFlash,
-    probeSerialOverride
+    probeSerialOverride,
+    flashBridgeTimeoutMs
 } = require("../../_emberprobe/flash-common");
 
 function fail(message) {
@@ -19,6 +20,18 @@ function fail(message) {
 
 async function main() {
     const options = parseArgs(process.argv.slice(2));
+    if (options.permission || options["reset-permission"]) {
+        if (options.execute || options.remember || options["confirmation-id"])
+            fail("--permission and --reset-permission cannot be combined with programming arguments.");
+        emit(
+            await call(options.workspace, "flash.permission", {
+                action: options["reset-permission"] ? "reset" : "status"
+            })
+        );
+        return;
+    }
+    if (options.remember && !(options.execute && options["confirmation-id"]))
+        fail("--remember requires --execute --confirmation-id <id> after the user chose the workspace option.");
     const result = await preflight(options);
     if (!result.ready) {
         emit(result);
@@ -29,7 +42,9 @@ async function main() {
     if (!isSafeCfgPath(result.target) || !isSafeCfgPath(result.probe)) fail("Unsafe OpenOCD configuration path.");
     let authorization;
     try {
-        authorization = options.execute ? { authorized: !!options["confirmation-id"] } : await authorizeFlash(result);
+        // Without an ID, execution proceeds only under a remembered workspace permission for this plan.
+        authorization =
+            options.execute && options["confirmation-id"] ? { authorized: true } : await authorizeFlash(result);
     } catch (error) {
         if (!options.execute) {
             emit({
@@ -50,7 +65,7 @@ async function main() {
     if (!options.execute) return;
     if (!authorization || authorization.authorized !== true) {
         fail(
-            "Flash confirmation is required. Show the preflight details to the user, then rerun with --execute --confirmation-id <id> only after explicit approval."
+            "Flash confirmation is required. Show the preflight details to the user, then rerun with --execute --confirmation-id <id> (add --remember only if the user chose the workspace option) after explicit approval."
         );
     }
     if (!result.openocdCompatible) {
@@ -70,9 +85,10 @@ async function main() {
             transport: result.transport,
             probeSerial: probeSerialOverride(result),
             adapterSpeedKhz: result.adapterSpeedKhz,
-            confirmationId: options["confirmation-id"]
+            confirmationId: options["confirmation-id"],
+            remember: !!options.remember
         },
-        150000
+        flashBridgeTimeoutMs(result)
     );
     for (const line of executed.lines || []) process.stdout.write(line + "\n");
     emit(executed);

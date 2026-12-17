@@ -271,7 +271,7 @@ int main(void)
     r_torque = ft_servo_set_torque(id, 0U, &torque_status);
     r_mode = ft_servo_set_mode(id, FT_SMS_MODE_PWM, &status);
     ft_servo_write_pwm(id, 0, &pwm_status);
-    r_torque = ft_servo_set_torque(id, 1U, &torque_status);
+    // r_torque = ft_servo_set_torque(id, 1U, &torque_status);
   }
   // r_setmiddle = ft_servo_calibrate_offset(0x05, &status);
   time_last = HAL_GetTick();

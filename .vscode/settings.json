@@ -15,5 +15,5 @@
     "cmake.preferredGenerators": [
         "Ninja"
     ],
-    "emberprobe.sampleFrequencyHz": 120
+    "emberprobe.sampleFrequencyHz": 200
 }
